@@ -2,7 +2,6 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import Count
-from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
@@ -21,7 +20,7 @@ def get_posts_queryset(queryset=Post.objects, apply_filters=True):
         'author',
     ).annotate(
         comment_count=Count('comments')
-    ).order_by('-pub_date')
+    ).order_by('-pub_date', '-id')
     if apply_filters:
         queryset = queryset.filter(
             pub_date__lte=timezone.now(),
@@ -48,12 +47,8 @@ def post_detail(request, post_id):
         Post.objects.select_related('category', 'location', 'author'),
         pk=post_id,
     )
-    if post.author != request.user and (
-        not post.is_published
-        or not post.category.is_published
-        or post.pub_date > timezone.now()
-    ):
-        raise Http404
+    if post.author != request.user:
+        post = get_object_or_404(get_posts_queryset(), pk=post_id)
     comments = post.comments.select_related('author')
     form = CommentForm()
     context = {
